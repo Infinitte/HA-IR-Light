@@ -63,6 +63,8 @@ class IrLightConfigFlow(config_entries.ConfigFlow, domain="ir_light"):
       vol.Required("ir_button_off"): selector({"entity": {"filter": self._entity_filter}}),
       vol.Required("ir_button_bright_up"): selector({"entity": {"filter": self._entity_filter}}),
       vol.Required("ir_button_bright_down"): selector({"entity": {"filter": self._entity_filter}}),
+      vol.Optional("sync_on_unknown", default=True): selector({"boolean": {}}),
+      vol.Optional("resync_days", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=90)),
     }
 
     return self.async_show_form(
@@ -178,6 +180,8 @@ class IrLightOptionsFlowHandler(config_entries.OptionsFlow):
       vol.Required("ir_button_off", default=self._config_data.get("ir_button_off")): selector({"entity": {"filter": self._entity_filter}}),
       vol.Required("ir_button_bright_up", default=self._config_data.get("ir_button_bright_up")): selector({"entity": {"filter": self._entity_filter}}),
       vol.Required("ir_button_bright_down", default=self._config_data.get("ir_button_bright_down")): selector({"entity": {"filter": self._entity_filter}}),
+      vol.Optional("sync_on_unknown", default=self._config_data.get("sync_on_unknown", False)): selector({"boolean": {}}),
+      vol.Optional("resync_days", default=self._config_data.get("resync_days", 0)): vol.All(vol.Coerce(int), vol.Range(min=0, max=90)),
     }
     return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
 

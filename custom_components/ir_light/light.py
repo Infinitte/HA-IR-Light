@@ -2,6 +2,7 @@
 import logging
 import voluptuous as vol
 import asyncio # for delay
+import time
 from homeassistant.components.light import (
   ATTR_BRIGHTNESS,
   ATTR_COLOR_TEMP_KELVIN,
@@ -13,8 +14,10 @@ from homeassistant.components.light import (
 )
 from homeassistant.config_entries import ConfigEntry 
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType, StateType
 
@@ -56,10 +59,13 @@ async def async_setup_entry(
 
   name = data.get(CONF_NAME)
 
-  async_add_entities([IrLight(hass, name, data)], True)
+  light = IrLight(hass, name, data)
+  # The calibrate button of this entry drives the same entity
+  hass.data.setdefault(f"{DOMAIN}_lights", {})[config_entry.entry_id] = light
+  async_add_entities([light], True)
 
 
-class IrLight(LightEntity):
+class IrLight(LightEntity, RestoreEntity):
   """IR Light class"""
 
   def __init__(self, hass: HomeAssistant, name: str, config_data: dict):
@@ -92,6 +98,14 @@ class IrLight(LightEntity):
     self._effect = None
     self._hs_color = None
     self._color_steps = self._config_data.get("brightness_levels")
+    self._sync_on_unknown = self._config_data.get("sync_on_unknown", False)
+    # True once the lamp has been driven to a known brightness level
+    self._synced = False
+    # Days after which the next turn-on syncs again (0: never)
+    self._resync_days = int(self._config_data.get("resync_days") or 0)
+    self._last_sync = None
+    # A command takes several seconds of presses: run one at a time
+    self._lock = asyncio.Lock()
 
     self.button_map = {
       'ON': self._config_data.get('ir_button_on'),
@@ -113,6 +127,55 @@ class IrLight(LightEntity):
     self._attr_supported_features = LightEntityFeature(0)
     if self._effect_list:
       self._attr_supported_features |= LightEntityFeature.EFFECT
+
+  def _sync_signature(self) -> list:
+    """Settings that, when changed, make an earlier sync worthless"""
+    return [self._color_steps] + [
+      self.button_map.get(key) for key in ("ON", "OFF", "BRIGHT_UP", "BRIGHT_DOWN")
+    ]
+
+  @property
+  def extra_restore_state_data(self) -> RestoredExtraData:
+    """Values to keep across restarts, also while the light is off"""
+    return RestoredExtraData({
+      "brightness": self._brightness,
+      "color_temp_kelvin": self._color_temp_kelvin,
+      "hs_color": list(self._hs_color) if self._hs_color else None,
+      "effect": self._effect,
+      "synced": self._synced,
+      "last_sync": self._last_sync,
+      "sync_signature": self._sync_signature(),
+    })
+
+  async def async_added_to_hass(self) -> None:
+    """Restores the last known state. IR gives no feedback to read it from"""
+    await super().async_added_to_hass()
+
+    last_state = await self.async_get_last_state()
+    if last_state is not None:
+      self._state = last_state.state == "on"
+
+    last_data = await self.async_get_last_extra_data()
+    if last_data is None:
+      return
+    data = last_data.as_dict()
+
+    self._last_sync = data.get("last_sync")
+    if data.get("brightness") is not None:
+      self._brightness = data["brightness"]
+    self._synced = (
+      data.get("synced", False)
+      and data.get("sync_signature") == self._sync_signature()
+    )
+
+    # Ignore values that belong to the other light mode
+    if self._is_color_temp_mode:
+      self._color_temp_kelvin = data.get("color_temp_kelvin")
+    else:
+      if data.get("hs_color"):
+        self._hs_color = tuple(data["hs_color"])
+      if data.get("effect") in self._effect_list:
+        self._effect = data["effect"]
 
   @property
   def name(self) -> str:
@@ -227,8 +290,122 @@ class IrLight(LightEntity):
       blocking=False
     )
 
+  def _resync_due(self) -> bool:
+    """True when the periodic sync should run with this turn-on.
+
+    Only while off, so the lamp never blinks during a brightness change.
+    """
+    if not self._resync_days or self._state:
+      return False
+    if self._last_sync is None:
+      return True
+    return time.time() - self._last_sync >= self._resync_days * 86400
+
+  async def _async_sync(self, kwargs: dict) -> bool:
+    """Puts the lamp in a known state before a command, when needed.
+
+    Returns True if it did, which leaves the lamp on.
+    """
+    if ATTR_BRIGHTNESS in kwargs and round(kwargs[ATTR_BRIGHTNESS] / 255 * self._color_steps) <= 0:
+      return False
+
+    due = self._resync_due()
+    needs_brightness = due or (self._sync_on_unknown and not self._synced)
+    needs_color_temp = (
+      self._is_color_temp_mode
+      and ATTR_COLOR_TEMP_KELVIN not in kwargs
+      and (due or (self._sync_on_unknown and self._color_temp_kelvin is None))
+    )
+    if not (needs_brightness or needs_color_temp) or not self._buttons_available():
+      return False
+
+    # The lamp may be off even if HA says on. ON is only unsafe to repeat
+    # when a single toggle button does both
+    if not self._state or self.button_map.get('ON') != self.button_map.get('OFF'):
+      await self._async_press_button(self.button_map.get('ON'))
+      self._state = True
+      await asyncio.sleep(0.5)
+
+    if needs_brightness:
+      # Back to the remembered level, in case the command sets no brightness
+      await self._async_drive_to(self._brightness)
+      self._synced = True
+      self._last_sync = time.time()
+
+    if needs_color_temp and self._ct_buttons:
+      # The remembered color, or the warmest configured button
+      await self._async_map_color_temp_to_button(self._color_temp_kelvin or min(self._ct_buttons))
+      await asyncio.sleep(0.5)
+
+    self._state = True
+    return True
+
+  def _buttons_available(self) -> bool:
+    """False while the buttons a sync depends on cannot be pressed"""
+    for key in ("ON", "BRIGHT_UP", "BRIGHT_DOWN"):
+      state = self.hass.states.get(self.button_map.get(key))
+      if state is None or state.state == "unavailable":
+        return False
+    return True
+
+  async def _async_drive_to(self, brightness: int) -> None:
+    """Goes to maximum, a known position, then down to the given brightness.
+
+    Leaves the reported values untouched, so commands queued meanwhile
+    and saved state never see temporary ones.
+    """
+    # Two extra presses as margin: the lamp ignores them once at maximum
+    for _ in range(self._color_steps + 2):
+      await self._async_press_button(self.button_map.get('BRIGHT_UP'))
+      await asyncio.sleep(0.5)
+
+    level = int(round((brightness / 255) * self._color_steps))
+    level = max(1, min(self._color_steps, level))
+    for _ in range(self._color_steps - level):
+      await self._async_press_button(self.button_map.get('BRIGHT_DOWN'))
+      await asyncio.sleep(0.5)
+
+  async def async_calibrate(self) -> None:
+    """Makes the lamp match what Home Assistant shows"""
+    async with self._lock:
+      if not self._buttons_available():
+        raise HomeAssistantError("The IR buttons of this light are unavailable")
+
+      # Same rule as the sync: a toggle button must not be repeated
+      if not self._state or self.button_map.get('ON') != self.button_map.get('OFF'):
+        await self._async_press_button(self.button_map.get('ON'))
+        await asyncio.sleep(0.5)
+
+      await self._async_drive_to(self._brightness)
+      self._synced = True
+      self._last_sync = time.time()
+
+      if self._is_color_temp_mode and self._ct_buttons:
+        kelvin = self._color_temp_kelvin or min(self._ct_buttons)
+        await self._async_map_color_temp_to_button(kelvin)
+        await asyncio.sleep(0.5)
+
+      if not self._state:
+        await self._async_press_button(self.button_map.get('OFF'))
+
+      self.async_write_ha_state()
+
   async def async_turn_on(self, **kwargs) -> None:
+    async with self._lock:
+      await self._async_turn_on(**kwargs)
+
+  async def async_turn_off(self, **kwargs) -> None:
+    async with self._lock:
+      await self._async_turn_off(**kwargs)
+
+  async def _async_turn_on(self, **kwargs) -> None:
     """Turn on light. Manages brightness, color and effect"""
+
+    if await self._async_sync(kwargs) and not kwargs:
+      # A plain turn-on is already done. Pressing ON again would switch a
+      # lamp with a single toggle button back off
+      self.async_write_ha_state()
+      return
 
     # --- 1. Color Management (set_hs) ---
     if ATTR_HS_COLOR in kwargs:
@@ -284,13 +461,23 @@ class IrLight(LightEntity):
           self._state = True
           await asyncio.sleep(0.5)
 
-        if target_ir_level != current_ir_level:
-          diff = target_ir_level - current_ir_level
+        diff = target_ir_level - current_ir_level
+        presses = abs(diff)
+        # At either end the lamp ignores extra presses, so send two more:
+        # any drift is corrected there without a visible sync
+        if target_ir_level in (1, self._color_steps):
+          presses += 2
 
-          action_key = 'BRIGHT_UP' if diff > 0 else 'BRIGHT_DOWN'
+        if presses:
+          if target_ir_level == self._color_steps:
+            action_key = 'BRIGHT_UP'
+          elif target_ir_level == 1:
+            action_key = 'BRIGHT_DOWN'
+          else:
+            action_key = 'BRIGHT_UP' if diff > 0 else 'BRIGHT_DOWN'
 
           # Executes brigthness change N times
-          for _ in range(abs(diff)):
+          for _ in range(presses):
             await self._async_press_button(self.button_map.get(action_key))
             # Delay
             await asyncio.sleep(0.5)
@@ -306,7 +493,7 @@ class IrLight(LightEntity):
 
     self.async_write_ha_state()
 
-  async def async_turn_off(self, **kwargs) -> None:
+  async def _async_turn_off(self, **kwargs) -> None:
     """Turn off light"""
     await self._async_press_button(self.button_map.get('OFF'))
     self._state = False

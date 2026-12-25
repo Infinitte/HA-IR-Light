@@ -10,7 +10,9 @@
           "ir_button_off": "Botón Apagado (OFF) (Obligatorio)",
           "ir_button_bright_up": "Botón Subir Brillo (Obligatorio)",
           "ir_button_bright_down": "Botón Bajar Brillo (Obligatorio)",
-          "light_mode": "Tipo de luz"
+          "light_mode": "Tipo de luz",
+          "sync_on_unknown": "Sincronizar en el primer comando si se desconoce el estado",
+          "resync_days": "Volver a sincronizar al encender tras estos días (0 = nunca)"
         }
       },
       "effects": {
@@ -64,7 +66,9 @@
           "ir_button_off": "Botón Apagado (OFF) (Obligatorio)",
           "ir_button_bright_up": "Botón Subir Brillo (Obligatorio)",
           "ir_button_bright_down": "Botón Bajar Brillo (Obligatorio)",
-          "light_mode": "Tipo de luz"
+          "light_mode": "Tipo de luz",
+          "sync_on_unknown": "Sincronizar en el primer comando si se desconoce el estado",
+          "resync_days": "Volver a sincronizar al encender tras estos días (0 = nunca)"
         }
       },
       "effects": {

@@ -10,7 +10,9 @@
           "ir_button_off": "Power Off Button (OFF) (Required)",
           "ir_button_bright_up": "Brightness Up Button (Required)",
           "ir_button_bright_down": "Brightness Down Button (Required)",
-          "light_mode": "Light type"
+          "light_mode": "Light type",
+          "sync_on_unknown": "Sync on first command when the state is unknown",
+          "resync_days": "Sync again on the first turn-on after this many days (0 = never)"
         }
       },
       "effects": {
@@ -64,7 +66,9 @@
           "ir_button_off": "Power Off Button (OFF) (Required)",
           "ir_button_bright_up": "Brightness Up Button (Required)",
           "ir_button_bright_down": "Brightness Down Button (Required)",
-          "light_mode": "Light type"
+          "light_mode": "Light type",
+          "sync_on_unknown": "Sync on first command when the state is unknown",
+          "resync_days": "Sync again on the first turn-on after this many days (0 = never)"
         }
       },
       "effects": {
