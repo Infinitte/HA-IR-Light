@@ -83,12 +83,18 @@ class IrLight(LightEntity, RestoreEntity):
         for key, kelvin in CT_BUTTONS.items()
         if config_data.get(key)
       }
+      # Remotes with temperature +/- buttons are stepped like brightness
+      self._ct_up = config_data.get("ct_button_up")
+      self._ct_down = config_data.get("ct_button_down")
+      self._ct_steps = int(config_data.get("color_temp_levels") or 10)
       self._attr_color_mode = ColorMode.COLOR_TEMP
       self._attr_supported_color_modes = {ColorMode.COLOR_TEMP}
       self._attr_min_color_temp_kelvin = min(CT_BUTTONS.values())
       self._attr_max_color_temp_kelvin = max(CT_BUTTONS.values())
     else:
       self._ct_buttons = {}
+      self._ct_up = self._ct_down = None
+      self._ct_steps = 0
       self._attr_color_mode = ColorMode.HS
       self._attr_supported_color_modes = {ColorMode.HS}
 
@@ -130,9 +136,12 @@ class IrLight(LightEntity, RestoreEntity):
 
   def _sync_signature(self) -> list:
     """Settings that, when changed, make an earlier sync worthless"""
-    return [self._color_steps] + [
+    signature = [self._color_steps] + [
       self.button_map.get(key) for key in ("ON", "OFF", "BRIGHT_UP", "BRIGHT_DOWN")
     ]
+    if self._ct_stepped:
+      signature += [self._ct_steps, self._ct_up, self._ct_down]
+    return signature
 
   @property
   def extra_restore_state_data(self) -> RestoredExtraData:
@@ -230,6 +239,51 @@ class IrLight(LightEntity, RestoreEntity):
     self._color_temp_kelvin = best_kelvin
     await self._async_press_button(self._ct_buttons[best_kelvin])
 
+  @property
+  def _ct_stepped(self) -> bool:
+    return bool(self._ct_up and self._ct_down)
+
+  def _ct_level(self, kelvin: int) -> int:
+    """Step number (1 = warmest) closest to the given kelvin"""
+    low, high = self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin
+    level = 1 + round((kelvin - low) / (high - low) * (self._ct_steps - 1))
+    return max(1, min(self._ct_steps, level))
+
+  def _ct_kelvin(self, level: int) -> int:
+    low, high = self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin
+    return round(low + (level - 1) * (high - low) / (self._ct_steps - 1))
+
+  async def _async_press_times(self, entity_id: str, times: int) -> None:
+    for _ in range(times):
+      await self._async_press_button(entity_id)
+      await asyncio.sleep(0.5)
+
+  async def _async_set_color_temp(self, kelvin: int, from_end: bool = False) -> None:
+    """Sets the white color temperature, with step or preset buttons.
+
+    from_end ignores the remembered position of a stepped remote: it goes
+    to the coolest step first and counts down from there.
+    """
+    if not self._ct_stepped:
+      await self._async_map_color_temp_to_button(kelvin)
+      await asyncio.sleep(0.5)
+      return
+
+    target = self._ct_level(kelvin)
+    if from_end or self._color_temp_kelvin is None:
+      await self._async_press_times(self._ct_up, self._ct_steps + 2)
+      await self._async_press_times(self._ct_down, self._ct_steps - target)
+    else:
+      diff = target - self._ct_level(self._color_temp_kelvin)
+      # Two extra presses at either end, as with brightness
+      if target == self._ct_steps:
+        await self._async_press_times(self._ct_up, abs(diff) + 2)
+      elif target == 1:
+        await self._async_press_times(self._ct_down, abs(diff) + 2)
+      else:
+        await self._async_press_times(self._ct_up if diff > 0 else self._ct_down, abs(diff))
+    self._color_temp_kelvin = self._ct_kelvin(target)
+
   async def _async_map_color_to_button(self, hue: float, sat: float) -> None:
     """Color Selector Script"""
 
@@ -311,10 +365,12 @@ class IrLight(LightEntity, RestoreEntity):
 
     due = self._resync_due()
     needs_brightness = due or (self._sync_on_unknown and not self._synced)
+    # A preset button can be left to the command itself. Step buttons cannot:
+    # their position has to be known before counting from it
     needs_color_temp = (
       self._is_color_temp_mode
-      and ATTR_COLOR_TEMP_KELVIN not in kwargs
-      and (due or (self._sync_on_unknown and self._color_temp_kelvin is None))
+      and (self._ct_stepped or ATTR_COLOR_TEMP_KELVIN not in kwargs)
+      and (needs_brightness or (self._sync_on_unknown and self._color_temp_kelvin is None))
     )
     if not (needs_brightness or needs_color_temp) or not self._buttons_available():
       return False
@@ -332,18 +388,26 @@ class IrLight(LightEntity, RestoreEntity):
       self._synced = True
       self._last_sync = time.time()
 
-    if needs_color_temp and self._ct_buttons:
-      # The remembered color, or the warmest configured button
-      await self._async_map_color_temp_to_button(self._color_temp_kelvin or min(self._ct_buttons))
-      await asyncio.sleep(0.5)
+    if needs_color_temp:
+      # The requested or remembered temperature, else the warmest
+      kelvin = kwargs.get(ATTR_COLOR_TEMP_KELVIN) or self._color_temp_kelvin
+      await self._async_set_color_temp(kelvin or self._warmest_kelvin(), from_end=True)
 
     self._state = True
     return True
 
+  def _warmest_kelvin(self) -> int:
+    if self._ct_stepped or not self._ct_buttons:
+      return self._attr_min_color_temp_kelvin
+    return min(self._ct_buttons)
+
   def _buttons_available(self) -> bool:
     """False while the buttons a sync depends on cannot be pressed"""
-    for key in ("ON", "BRIGHT_UP", "BRIGHT_DOWN"):
-      state = self.hass.states.get(self.button_map.get(key))
+    buttons = [self.button_map.get(key) for key in ("ON", "BRIGHT_UP", "BRIGHT_DOWN")]
+    if self._ct_stepped:
+      buttons += [self._ct_up, self._ct_down]
+    for button in buttons:
+      state = self.hass.states.get(button)
       if state is None or state.state == "unavailable":
         return False
     return True
@@ -380,10 +444,9 @@ class IrLight(LightEntity, RestoreEntity):
       self._synced = True
       self._last_sync = time.time()
 
-      if self._is_color_temp_mode and self._ct_buttons:
-        kelvin = self._color_temp_kelvin or min(self._ct_buttons)
-        await self._async_map_color_temp_to_button(kelvin)
-        await asyncio.sleep(0.5)
+      if self._is_color_temp_mode:
+        kelvin = self._color_temp_kelvin or self._warmest_kelvin()
+        await self._async_set_color_temp(kelvin, from_end=True)
 
       if not self._state:
         await self._async_press_button(self.button_map.get('OFF'))
@@ -426,7 +489,7 @@ class IrLight(LightEntity, RestoreEntity):
         self._state = True
         await asyncio.sleep(0.5)
 
-      await self._async_map_color_temp_to_button(kwargs[ATTR_COLOR_TEMP_KELVIN])
+      await self._async_set_color_temp(kwargs[ATTR_COLOR_TEMP_KELVIN])
 
     # --- 2. Effect  Management (set_effect) ---
     if ATTR_EFFECT in kwargs:

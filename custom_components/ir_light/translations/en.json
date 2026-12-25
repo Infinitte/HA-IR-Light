@@ -43,16 +43,19 @@
       },
       "color_temp": {
         "title": "White Color Temperature",
-        "description": "Map your remote's white buttons. At least one is required. The light snaps to the closest configured button.",
+        "description": "Map your remote's white buttons: fixed warm/natural/cool buttons, or temperature + and - buttons (both are needed, and they take priority).",
         "data": {
           "ct_button_warm": "Warm White Button (~2700 K)",
           "ct_button_natural": "Natural White Button (~4000 K)",
-          "ct_button_cool": "Cool White Button (~6500 K)"
+          "ct_button_cool": "Cool White Button (~6500 K)",
+          "ct_button_up": "Color temperature + button (cooler), if your remote has steps",
+          "ct_button_down": "Color temperature - button (warmer), if your remote has steps",
+          "color_temp_levels": "Color temperature steps (from warmest to coolest)"
         }
       }
     },
     "error": {
-      "ct_button_required": "Select at least one white button."
+      "ct_button_required": "Select at least one white button, or both temperature + and - buttons."
     }
   },
   "options": {
@@ -99,16 +102,19 @@
       },
       "color_temp": {
         "title": "White Color Temperature",
-        "description": "Map your remote's white buttons. At least one is required. The light snaps to the closest configured button.",
+        "description": "Map your remote's white buttons: fixed warm/natural/cool buttons, or temperature + and - buttons (both are needed, and they take priority).",
         "data": {
           "ct_button_warm": "Warm White Button (~2700 K)",
           "ct_button_natural": "Natural White Button (~4000 K)",
-          "ct_button_cool": "Cool White Button (~6500 K)"
+          "ct_button_cool": "Cool White Button (~6500 K)",
+          "ct_button_up": "Color temperature + button (cooler), if your remote has steps",
+          "ct_button_down": "Color temperature - button (warmer), if your remote has steps",
+          "color_temp_levels": "Color temperature steps (from warmest to coolest)"
         }
       }
     },
     "error": {
-      "ct_button_required": "Select at least one white button."
+      "ct_button_required": "Select at least one white button, or both temperature + and - buttons."
     }
   },
   "selector": {

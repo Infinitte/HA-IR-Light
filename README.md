@@ -50,7 +50,7 @@ During setup, you will be asked for:
 4.  **Optional Colors:** 9 additional color buttons (Orange, Yellow, Cyan, Magenta, etc.) to increase color accuracy.
 
 ### White-only lights (color temperature mode)
-For lights that only have warm / natural / cool white buttons, choose **Color temperature** as the light type in the first step. You will then be asked for the Warm (~2700 K), Natural (~4000 K) and Cool (~6500 K) white buttons instead of the color and effect steps. At least one white button is required. The light is exposed with a color temperature slider (2700-6500 K) and, like the color wheel in RGB mode, snaps to the closest configured button. Effects are not available in this mode.
+For lights that only have warm / natural / cool white buttons, choose **Color temperature** as the light type in the first step. You will then be asked for the Warm (~2700 K), Natural (~4000 K) and Cool (~6500 K) white buttons instead of the color and effect steps. Remotes that change the temperature in steps (+ / - buttons) are supported too: set both buttons and the number of steps, and they are used instead of the fixed ones. At least one white button, or the + / - pair, is required. The light is exposed with a color temperature slider (2700-6500 K) and, like the color wheel in RGB mode, snaps to the closest configured button. Effects are not available in this mode.
 
 ### Restoring the state after a restart
 

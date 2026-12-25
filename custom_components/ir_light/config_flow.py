@@ -13,6 +13,7 @@ _LOGGER = logging.getLogger(__name__)
 LIGHT_MODE_RGB = "rgb"
 LIGHT_MODE_COLOR_TEMP = "color_temperature"
 CT_BUTTON_KEYS = ["ct_button_warm", "ct_button_natural", "ct_button_cool"]
+CT_STEP_KEYS = ["ct_button_up", "ct_button_down"]
 EFFECT_KEYS = ["ir_button_effect_flash", "ir_button_effect_smooth"]
 COLOR_KEYS = [
   f"color_{c.lower()}" for c in [
@@ -32,8 +33,19 @@ LIGHT_MODE_SELECTOR = selector({
 
 
 def _has_ct_button(data: dict) -> bool:
-  """True if at least one warm/natural/cool button is set"""
-  return any(data.get(key) not in [None, "", "None"] for key in CT_BUTTON_KEYS)
+  """True with at least one warm/natural/cool button, or both step buttons"""
+  def is_set(key):
+    return data.get(key) not in [None, "", "None"]
+  return any(map(is_set, CT_BUTTON_KEYS)) or all(map(is_set, CT_STEP_KEYS))
+
+
+def _color_temp_fields(entity_filter: dict, levels: int) -> dict:
+  fields = {
+    vol.Optional(key): selector({"entity": {"filter": entity_filter}})
+    for key in CT_BUTTON_KEYS + CT_STEP_KEYS
+  }
+  fields[vol.Optional("color_temp_levels", default=levels)] = vol.All(vol.Coerce(int), vol.Range(min=2, max=20))
+  return fields
 
 class IrLightConfigFlow(config_entries.ConfigFlow, domain="ir_light"):
   """Config Flow Handler for IR Light"""
@@ -104,10 +116,7 @@ class IrLightConfigFlow(config_entries.ConfigFlow, domain="ir_light"):
         return self.async_create_entry(title=title, data=self._config_data)
       errors["base"] = "ct_button_required"
 
-    fields = {
-      vol.Optional(key): selector({"entity": {"filter": self._entity_filter}})
-      for key in CT_BUTTON_KEYS
-    }
+    fields = _color_temp_fields(self._entity_filter, self._config_data.get("color_temp_levels", 10))
 
     return self.async_show_form(
       step_id="color_temp",
@@ -213,7 +222,7 @@ class IrLightOptionsFlowHandler(config_entries.OptionsFlow):
       if _has_ct_button(user_input):
         self._config_data.update(user_input)
 
-        for key in CT_BUTTON_KEYS:
+        for key in CT_BUTTON_KEYS + CT_STEP_KEYS:
           if key not in user_input or user_input[key] in [None, "", "None"]:
             self._config_data.pop(key, None)
 
@@ -227,10 +236,7 @@ class IrLightOptionsFlowHandler(config_entries.OptionsFlow):
         return self.async_create_entry(title="", data={})
       errors["base"] = "ct_button_required"
 
-    fields = {
-      vol.Optional(key): selector({"entity": {"filter": self._entity_filter}})
-      for key in CT_BUTTON_KEYS
-    }
+    fields = _color_temp_fields(self._entity_filter, self._config_data.get("color_temp_levels", 10))
 
     return self.async_show_form(
       step_id="color_temp",
@@ -250,7 +256,7 @@ class IrLightOptionsFlowHandler(config_entries.OptionsFlow):
           self._config_data.pop(key, None)
 
       # Drop settings that belong to the color temperature mode only
-      for key in CT_BUTTON_KEYS:
+      for key in CT_BUTTON_KEYS + CT_STEP_KEYS + ["color_temp_levels"]:
         self._config_data.pop(key, None)
 
       self.hass.config_entries.async_update_entry(
