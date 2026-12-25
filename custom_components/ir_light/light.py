@@ -4,6 +4,7 @@ import voluptuous as vol
 import asyncio # for delay
 from homeassistant.components.light import (
   ATTR_BRIGHTNESS,
+  ATTR_COLOR_TEMP_KELVIN,
   ATTR_EFFECT,
   ATTR_HS_COLOR,
   ColorMode,
@@ -37,6 +38,13 @@ COLOR_CENTERS = {
   "color_rose": 330,
 }
 
+# Color temperature mode: IR button config key -> nominal kelvin of that button
+CT_BUTTONS = {
+  "ct_button_warm": 2700,
+  "ct_button_natural": 4000,
+  "ct_button_cool": 6500,
+}
+
 async def async_setup_entry(
   hass: HomeAssistant,
   config_entry: ConfigEntry,
@@ -53,14 +61,30 @@ async def async_setup_entry(
 
 class IrLight(LightEntity):
   """IR Light class"""
-  _attr_color_mode = ColorMode.HS
-  _attr_supported_color_modes = {ColorMode.HS}
 
   def __init__(self, hass: HomeAssistant, name: str, config_data: dict):
     """Constructor"""
     self.hass = hass
     self._name = name
     self._config_data = config_data
+
+    self._is_color_temp_mode = config_data.get("light_mode") == "color_temperature"
+    self._color_temp_kelvin = None
+
+    if self._is_color_temp_mode:
+      self._ct_buttons = {
+        kelvin: config_data[key]
+        for key, kelvin in CT_BUTTONS.items()
+        if config_data.get(key)
+      }
+      self._attr_color_mode = ColorMode.COLOR_TEMP
+      self._attr_supported_color_modes = {ColorMode.COLOR_TEMP}
+      self._attr_min_color_temp_kelvin = min(CT_BUTTONS.values())
+      self._attr_max_color_temp_kelvin = max(CT_BUTTONS.values())
+    else:
+      self._ct_buttons = {}
+      self._attr_color_mode = ColorMode.HS
+      self._attr_supported_color_modes = {ColorMode.HS}
 
     # --- Persistent states ---
     self._state = False
@@ -78,14 +102,16 @@ class IrLight(LightEntity):
       'BRIGHT_DOWN': self._config_data.get('ir_button_bright_down'),
     }
 
+    # Effects only exist in RGB mode
     self._effect_list = []
-    if self.button_map.get('EFFECT_FLASH'):
-      self._effect_list.append("Flash")
-    if self.button_map.get('EFFECT_SMOOTH'):
-      self._effect_list.append("Smooth")
+    if not self._is_color_temp_mode:
+      if self.button_map.get('EFFECT_FLASH'):
+        self._effect_list.append("Flash")
+      if self.button_map.get('EFFECT_SMOOTH'):
+        self._effect_list.append("Smooth")
 
     self._attr_supported_features = LightEntityFeature(0)
-    if any(config_data.get(f"ir_button_effect_{e}") for e in ["flash", "smooth"]):
+    if self._effect_list:
       self._attr_supported_features |= LightEntityFeature.EFFECT
 
   @property
@@ -124,6 +150,22 @@ class IrLight(LightEntity):
   @property
   def hs_color(self) -> tuple[float, float] | None:
     return self._hs_color
+
+  @property
+  def color_temp_kelvin(self) -> int | None:
+    return self._color_temp_kelvin
+
+  async def _async_map_color_temp_to_button(self, kelvin: int) -> None:
+    """Presses the configured white button closest to the requested kelvin"""
+    if not self._ct_buttons:
+      return
+
+    best_kelvin = min(self._ct_buttons, key=lambda k: abs(k - kelvin))
+    _LOGGER.debug(f"Closest match for {kelvin}K: {self._ct_buttons[best_kelvin]} ({best_kelvin}K)")
+
+    # Report the temperature the light really is at, not the requested one
+    self._color_temp_kelvin = best_kelvin
+    await self._async_press_button(self._ct_buttons[best_kelvin])
 
   async def _async_map_color_to_button(self, hue: float, sat: float) -> None:
     """Color Selector Script"""
@@ -199,6 +241,15 @@ class IrLight(LightEntity):
         await asyncio.sleep(0.5)
 
       await self._async_map_color_to_button(hue, sat)
+
+    # --- 1b. Color temperature Management (color_temperature mode) ---
+    if ATTR_COLOR_TEMP_KELVIN in kwargs and self._is_color_temp_mode:
+      if not self._state or not kwargs:
+        await self._async_press_button(self.button_map.get('ON'))
+        self._state = True
+        await asyncio.sleep(0.5)
+
+      await self._async_map_color_temp_to_button(kwargs[ATTR_COLOR_TEMP_KELVIN])
 
     # --- 2. Effect  Management (set_effect) ---
     if ATTR_EFFECT in kwargs:
