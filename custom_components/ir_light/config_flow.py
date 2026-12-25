@@ -14,6 +14,7 @@ LIGHT_MODE_RGB = "rgb"
 LIGHT_MODE_COLOR_TEMP = "color_temperature"
 CT_BUTTON_KEYS = ["ct_button_warm", "ct_button_natural", "ct_button_cool"]
 CT_STEP_KEYS = ["ct_button_up", "ct_button_down"]
+MODE_BUTTON_KEYS = ["mode_button_static", "mode_button_motion_day", "mode_button_motion_night"]
 EFFECT_KEYS = ["ir_button_effect_flash", "ir_button_effect_smooth"]
 COLOR_KEYS = [
   f"color_{c.lower()}" for c in [
@@ -37,6 +38,14 @@ def _has_ct_button(data: dict) -> bool:
   def is_set(key):
     return data.get(key) not in [None, "", "None"]
   return any(map(is_set, CT_BUTTON_KEYS)) or all(map(is_set, CT_STEP_KEYS))
+
+
+def _mode_fields(entity_filter: dict) -> dict:
+  """Optional buttons of lamps with a motion sensor"""
+  return {
+    vol.Optional(key): selector({"entity": {"filter": entity_filter}})
+    for key in MODE_BUTTON_KEYS
+  }
 
 
 def _color_temp_fields(entity_filter: dict, levels: int) -> dict:
@@ -77,6 +86,7 @@ class IrLightConfigFlow(config_entries.ConfigFlow, domain="ir_light"):
       vol.Required("ir_button_bright_down"): selector({"entity": {"filter": self._entity_filter}}),
       vol.Optional("sync_on_unknown", default=True): selector({"boolean": {}}),
       vol.Optional("resync_days", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=90)),
+      **_mode_fields(self._entity_filter),
     }
 
     return self.async_show_form(
@@ -178,6 +188,10 @@ class IrLightOptionsFlowHandler(config_entries.OptionsFlow):
   async def async_step_init(self, user_input=None):
     if user_input is not None:
       self._config_data.update(user_input)
+      # A cleared optional field is left out of the input: forget it
+      for key in MODE_BUTTON_KEYS:
+        if user_input.get(key) in [None, "", "None"]:
+          self._config_data.pop(key, None)
       if self._config_data.get("light_mode") == LIGHT_MODE_COLOR_TEMP:
         return await self.async_step_color_temp()
       return await self.async_step_effects()
@@ -191,8 +205,12 @@ class IrLightOptionsFlowHandler(config_entries.OptionsFlow):
       vol.Required("ir_button_bright_down", default=self._config_data.get("ir_button_bright_down")): selector({"entity": {"filter": self._entity_filter}}),
       vol.Optional("sync_on_unknown", default=self._config_data.get("sync_on_unknown", False)): selector({"boolean": {}}),
       vol.Optional("resync_days", default=self._config_data.get("resync_days", 0)): vol.All(vol.Coerce(int), vol.Range(min=0, max=90)),
+      **_mode_fields(self._entity_filter),
     }
-    return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
+    return self.async_show_form(
+      step_id="init",
+      data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), self._config_data)
+    )
 
   async def async_step_effects(self, user_input=None):
     if user_input is not None:

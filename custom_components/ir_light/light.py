@@ -453,6 +453,15 @@ class IrLight(LightEntity, RestoreEntity):
 
       self.async_write_ha_state()
 
+  async def async_press_mode(self, entity_id: str) -> None:
+    """Sends a mode button, never in the middle of another command"""
+    async with self._lock:
+      state = self.hass.states.get(entity_id)
+      if state is None or state.state == "unavailable":
+        raise HomeAssistantError("The mode button of this light is unavailable")
+      await self._async_press_button(entity_id)
+      await asyncio.sleep(0.5)
+
   async def async_turn_on(self, **kwargs) -> None:
     async with self._lock:
       await self._async_turn_on(**kwargs)

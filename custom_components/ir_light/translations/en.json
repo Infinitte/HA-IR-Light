@@ -12,7 +12,10 @@
           "ir_button_bright_down": "Brightness Down Button (Required)",
           "light_mode": "Light type",
           "sync_on_unknown": "Sync on first command when the state is unknown",
-          "resync_days": "Sync again on the first turn-on after this many days (0 = never)"
+          "resync_days": "Sync again on the first turn-on after this many days (0 = never)",
+          "mode_button_static": "Static mode button (Optional)",
+          "mode_button_motion_day": "Motion day mode button (Optional)",
+          "mode_button_motion_night": "Motion night mode button (Optional)"
         }
       },
       "effects": {
@@ -71,7 +74,10 @@
           "ir_button_bright_down": "Brightness Down Button (Required)",
           "light_mode": "Light type",
           "sync_on_unknown": "Sync on first command when the state is unknown",
-          "resync_days": "Sync again on the first turn-on after this many days (0 = never)"
+          "resync_days": "Sync again on the first turn-on after this many days (0 = never)",
+          "mode_button_static": "Static mode button (Optional)",
+          "mode_button_motion_day": "Motion day mode button (Optional)",
+          "mode_button_motion_night": "Motion night mode button (Optional)"
         }
       },
       "effects": {
@@ -122,6 +128,17 @@
       "options": {
         "rgb": "RGB (color wheel)",
         "color_temperature": "Color temperature (warm / natural / cool white)"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "state": {
+          "static": "Static",
+          "motion_day": "Motion day",
+          "motion_night": "Motion night"
+        }
       }
     }
   }

@@ -12,7 +12,10 @@
           "ir_button_bright_down": "Botón Bajar Brillo (Obligatorio)",
           "light_mode": "Tipo de luz",
           "sync_on_unknown": "Sincronizar en el primer comando si se desconoce el estado",
-          "resync_days": "Volver a sincronizar al encender tras estos días (0 = nunca)"
+          "resync_days": "Volver a sincronizar al encender tras estos días (0 = nunca)",
+          "mode_button_static": "Botón modo estático (Opcional)",
+          "mode_button_motion_day": "Botón modo movimiento de día (Opcional)",
+          "mode_button_motion_night": "Botón modo movimiento de noche (Opcional)"
         }
       },
       "effects": {
@@ -71,7 +74,10 @@
           "ir_button_bright_down": "Botón Bajar Brillo (Obligatorio)",
           "light_mode": "Tipo de luz",
           "sync_on_unknown": "Sincronizar en el primer comando si se desconoce el estado",
-          "resync_days": "Volver a sincronizar al encender tras estos días (0 = nunca)"
+          "resync_days": "Volver a sincronizar al encender tras estos días (0 = nunca)",
+          "mode_button_static": "Botón modo estático (Opcional)",
+          "mode_button_motion_day": "Botón modo movimiento de día (Opcional)",
+          "mode_button_motion_night": "Botón modo movimiento de noche (Opcional)"
         }
       },
       "effects": {
@@ -122,6 +128,17 @@
       "options": {
         "rgb": "RGB (rueda de color)",
         "color_temperature": "Temperatura de color (blanco cálido / neutro / frío)"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "state": {
+          "static": "Estático",
+          "motion_day": "Movimiento de día",
+          "motion_night": "Movimiento de noche"
+        }
       }
     }
   }

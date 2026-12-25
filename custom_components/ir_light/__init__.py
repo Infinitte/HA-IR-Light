@@ -2,7 +2,7 @@
 import homeassistant.helpers.config_validation as cv
 
 DOMAIN = "ir_light"
-PLATFORMS = ["light", "button"]
+PLATFORMS = ["light", "button", "select"]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema("ir_light")
 
