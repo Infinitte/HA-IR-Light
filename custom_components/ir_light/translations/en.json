@@ -10,7 +10,12 @@
           "ir_button_off": "Power Off Button (OFF) (Required)",
           "ir_button_bright_up": "Brightness Up Button (Required)",
           "ir_button_bright_down": "Brightness Down Button (Required)",
-          "light_mode": "Light type"
+          "light_mode": "Light type",
+          "sync_on_unknown": "Sync on first command when the state is unknown",
+          "resync_days": "Sync again on the first turn-on after this many days (0 = never)",
+          "mode_button_static": "Static mode button (Optional)",
+          "mode_button_motion_day": "Motion day mode button (Optional)",
+          "mode_button_motion_night": "Motion night mode button (Optional)"
         }
       },
       "effects": {
@@ -41,16 +46,19 @@
       },
       "color_temp": {
         "title": "White Color Temperature",
-        "description": "Map your remote's white buttons. At least one is required. The light snaps to the closest configured button.",
+        "description": "Map your remote's white buttons: fixed warm/natural/cool buttons, or temperature + and - buttons (both are needed, and they take priority).",
         "data": {
           "ct_button_warm": "Warm White Button (~2700 K)",
           "ct_button_natural": "Natural White Button (~4000 K)",
-          "ct_button_cool": "Cool White Button (~6500 K)"
+          "ct_button_cool": "Cool White Button (~6500 K)",
+          "ct_button_up": "Color temperature + button (cooler), if your remote has steps",
+          "ct_button_down": "Color temperature - button (warmer), if your remote has steps",
+          "color_temp_levels": "Color temperature steps (from warmest to coolest)"
         }
       }
     },
     "error": {
-      "ct_button_required": "Select at least one white button."
+      "ct_button_required": "Select at least one white button, or both temperature + and - buttons."
     }
   },
   "options": {
@@ -64,7 +72,12 @@
           "ir_button_off": "Power Off Button (OFF) (Required)",
           "ir_button_bright_up": "Brightness Up Button (Required)",
           "ir_button_bright_down": "Brightness Down Button (Required)",
-          "light_mode": "Light type"
+          "light_mode": "Light type",
+          "sync_on_unknown": "Sync on first command when the state is unknown",
+          "resync_days": "Sync again on the first turn-on after this many days (0 = never)",
+          "mode_button_static": "Static mode button (Optional)",
+          "mode_button_motion_day": "Motion day mode button (Optional)",
+          "mode_button_motion_night": "Motion night mode button (Optional)"
         }
       },
       "effects": {
@@ -95,16 +108,19 @@
       },
       "color_temp": {
         "title": "White Color Temperature",
-        "description": "Map your remote's white buttons. At least one is required. The light snaps to the closest configured button.",
+        "description": "Map your remote's white buttons: fixed warm/natural/cool buttons, or temperature + and - buttons (both are needed, and they take priority).",
         "data": {
           "ct_button_warm": "Warm White Button (~2700 K)",
           "ct_button_natural": "Natural White Button (~4000 K)",
-          "ct_button_cool": "Cool White Button (~6500 K)"
+          "ct_button_cool": "Cool White Button (~6500 K)",
+          "ct_button_up": "Color temperature + button (cooler), if your remote has steps",
+          "ct_button_down": "Color temperature - button (warmer), if your remote has steps",
+          "color_temp_levels": "Color temperature steps (from warmest to coolest)"
         }
       }
     },
     "error": {
-      "ct_button_required": "Select at least one white button."
+      "ct_button_required": "Select at least one white button, or both temperature + and - buttons."
     }
   },
   "selector": {
@@ -112,6 +128,17 @@
       "options": {
         "rgb": "RGB (color wheel)",
         "color_temperature": "Color temperature (warm / natural / cool white)"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "state": {
+          "static": "Static",
+          "motion_day": "Motion day",
+          "motion_night": "Motion night"
+        }
       }
     }
   }

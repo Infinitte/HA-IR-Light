@@ -50,7 +50,17 @@ During setup, you will be asked for:
 4.  **Optional Colors:** 9 additional color buttons (Orange, Yellow, Cyan, Magenta, etc.) to increase color accuracy.
 
 ### White-only lights (color temperature mode)
-For lights that only have warm / natural / cool white buttons, choose **Color temperature** as the light type in the first step. You will then be asked for the Warm (~2700 K), Natural (~4000 K) and Cool (~6500 K) white buttons instead of the color and effect steps. At least one white button is required. The light is exposed with a color temperature slider (2700-6500 K) and, like the color wheel in RGB mode, snaps to the closest configured button. Effects are not available in this mode.
+For lights that only have warm / natural / cool white buttons, choose **Color temperature** as the light type in the first step. You will then be asked for the Warm (~2700 K), Natural (~4000 K) and Cool (~6500 K) white buttons instead of the color and effect steps. Remotes that change the temperature in steps (+ / - buttons) are supported too: set both buttons and the number of steps, and they are used instead of the fixed ones. At least one white button, or the + / - pair, is required. Lamps with a built-in motion sensor can also map their Static, Motion day and Motion night buttons (in either light type): the integration then adds a "Mode" select. Motion day lights on movement even in a bright room, Motion night only when it is dark, and Static just follows power on and off. The lamp does this by itself, so Home Assistant only sends the button and remembers the choice. The light is exposed with a color temperature slider (2700-6500 K) and, like the color wheel in RGB mode, snaps to the closest configured button. Effects are not available in this mode.
+
+### Restoring the state after a restart
+
+IR gives no feedback, so the integration remembers the last brightness and color it sent and restores them after a restart.
+
+With **Sync on first command when the state is unknown** (on by default for new lights, off for existing ones): on the first turn-on without a remembered state, the light is driven to maximum brightness before applying your command (in color temperature mode, the warmest white is used if you did not choose one). It cannot detect changes made with the physical remote or a power cut to the lamp.
+
+Brightness can still drift if a press is missed. Asking for maximum or minimum brightness sends two extra presses, which corrects it there. You can also set **Sync again after this many days** (0, the default, turns it off): the first turn-on after that period drives the light to maximum before applying your command.
+
+Each light also gets a **Calibrate** button for those cases: it drives the lamp to maximum brightness and then back to the brightness, color temperature and on/off state shown in Home Assistant (in RGB mode, brightness and on/off only).
 
 ## 📝 Requirements
 * A working IR Bridge (Broadcom, ESPHome, etc.) that exposes buttons to Home Assistant.

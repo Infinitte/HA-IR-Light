@@ -2,7 +2,7 @@
 import homeassistant.helpers.config_validation as cv
 
 DOMAIN = "ir_light"
-PLATFORMS = ["light"]
+PLATFORMS = ["light", "button", "select"]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema("ir_light")
 
@@ -26,6 +26,7 @@ async def async_unload_entry(hass, entry):
 
   if unload_ok:
     hass.data[DOMAIN].pop(entry.entry_id)
+    hass.data.get(f"{DOMAIN}_lights", {}).pop(entry.entry_id, None)
 
   return unload_ok
 
