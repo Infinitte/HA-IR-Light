@@ -9,7 +9,8 @@
           "ir_button_on": "Botón Encendido (ON) (Obligatorio)",
           "ir_button_off": "Botón Apagado (OFF) (Obligatorio)",
           "ir_button_bright_up": "Botón Subir Brillo (Obligatorio)",
-          "ir_button_bright_down": "Botón Bajar Brillo (Obligatorio)"
+          "ir_button_bright_down": "Botón Bajar Brillo (Obligatorio)",
+          "light_mode": "Tipo de luz"
         }
       },
       "effects": {
@@ -37,7 +38,19 @@
           "color_magenta": "Magenta (Opcional)",
           "color_rose": "Fucsia (Opcional)"
         }
+      },
+      "color_temp": {
+        "title": "Temperatura de color del blanco",
+        "description": "Asigna los botones de blanco de tu mando. Se requiere al menos uno. La luz usa el botón configurado más cercano.",
+        "data": {
+          "ct_button_warm": "Botón blanco cálido (~2700 K)",
+          "ct_button_natural": "Botón blanco neutro (~4000 K)",
+          "ct_button_cool": "Botón blanco frío (~6500 K)"
+        }
       }
+    },
+    "error": {
+      "ct_button_required": "Selecciona al menos un botón de blanco."
     }
   },
   "options": {
@@ -50,7 +63,8 @@
           "ir_button_on": "Botón Encendido (ON) (Obligatorio)",
           "ir_button_off": "Botón Apagado (OFF) (Obligatorio)",
           "ir_button_bright_up": "Botón Subir Brillo (Obligatorio)",
-          "ir_button_bright_down": "Botón Bajar Brillo (Obligatorio)"
+          "ir_button_bright_down": "Botón Bajar Brillo (Obligatorio)",
+          "light_mode": "Tipo de luz"
         }
       },
       "effects": {
@@ -78,6 +92,26 @@
           "color_magenta": "Magenta (Opcional)",
           "color_rose": "Fucsia (Opcional)"
         }
+      },
+      "color_temp": {
+        "title": "Temperatura de color del blanco",
+        "description": "Asigna los botones de blanco de tu mando. Se requiere al menos uno. La luz usa el botón configurado más cercano.",
+        "data": {
+          "ct_button_warm": "Botón blanco cálido (~2700 K)",
+          "ct_button_natural": "Botón blanco neutro (~4000 K)",
+          "ct_button_cool": "Botón blanco frío (~6500 K)"
+        }
+      }
+    },
+    "error": {
+      "ct_button_required": "Selecciona al menos un botón de blanco."
+    }
+  },
+  "selector": {
+    "light_mode": {
+      "options": {
+        "rgb": "RGB (rueda de color)",
+        "color_temperature": "Temperatura de color (blanco cálido / neutro / frío)"
       }
     }
   }
